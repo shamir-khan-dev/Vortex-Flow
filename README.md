@@ -1,5 +1,11 @@
 # VORTEXFLOW: DISTRIBUTED EVENT STREAM AND REAL TIME FRAUD ENGINE
 
+[![CI Automated Verification](https://github.com/shamir-khan-dev/VortexFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/shamir-khan-dev/VortexFlow/actions)
+[![Java 21](https://img.shields.io/badge/Java-21%20LTS-orange.svg)]()
+[![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)]()
+[![Virtual Threads](https://img.shields.io/badge/Concurrency-Virtual%20Threads-brightgreen.svg)]()
+[![Throughput](https://img.shields.io/badge/Throughput-263k%20tx%2Fsec-blue.svg)]()
+
 VortexFlow is a dual core event driven transaction ingestion and risk classification engine engineered in Java 21 LTS and Python 3.13. It is designed for high throughput financial transaction screening, enforcing exact once processing, in memory sliding window velocity detection, and asynchronous heuristic risk scoring.
 
 ================================================================================
