@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VortexFlow | Real-Time Financial Fraud & Stream Screening</title>
   <link rel="stylesheet" href="/static/app.css?v=2.0.1">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/></svg>">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/></svg>">
 </head>
+
 <body>
   <div class="app-wrapper">
 
@@ -104,11 +107,13 @@
           <div class="banner-icon">🛡️</div>
           <div>
             <div class="banner-title">What is VortexFlow?</div>
-            <div class="banner-desc">A real-time financial security gateway. It catches stolen cards, automated bot attacks, and duplicate payments in sub-milliseconds before money moves.</div>
+            <div class="banner-desc">A real-time financial security gateway. It catches stolen cards, automated bot
+              attacks, and duplicate payments in sub-milliseconds before money moves.</div>
           </div>
         </div>
         <div class="banner-right">
-          <span style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">URL: http://127.0.0.1:8000</span>
+          <span style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">URL:
+            http://127.0.0.1:8000</span>
         </div>
       </div>
 
@@ -122,7 +127,8 @@
           <div class="view-header">
             <div>
               <h1 class="view-heading">Real-Time Risk Dashboard</h1>
-              <p class="view-subheading">High-level telemetry of screened transactions, detected fraud, and engine capacity.</p>
+              <p class="view-subheading">High-level telemetry of screened transactions, detected fraud, and engine
+                capacity.</p>
             </div>
           </div>
 
@@ -170,7 +176,8 @@
             <div class="card-title-row">
               <div>
                 <div class="card-title">🧪 Try a Payment Scenario (1-Click Demos)</div>
-                <div class="card-subtitle">Click any scenario below to see how the engine instantly decides whether to approve, flag, or block the payment.</div>
+                <div class="card-subtitle">Click any scenario below to see how the engine instantly decides whether to
+                  approve, flag, or block the payment.</div>
               </div>
             </div>
 
@@ -281,7 +288,8 @@
           <div class="view-header">
             <div>
               <h1 class="view-heading">Interactive Transaction Screener</h1>
-              <p class="view-subheading">Manually customize and test any payment to inspect each stage of the fraud evaluation pipeline.</p>
+              <p class="view-subheading">Manually customize and test any payment to inspect each stage of the fraud
+                evaluation pipeline.</p>
             </div>
           </div>
 
@@ -297,7 +305,8 @@
                   <label class="form-label" for="wb-amount">Payment Amount (USD)</label>
                   <div class="currency-input">
                     <span class="curr-symbol">$</span>
-                    <input type="number" id="wb-amount" class="input-field" step="0.01" min="0.01" value="45.00" required>
+                    <input type="number" id="wb-amount" class="input-field" step="0.01" min="0.01" value="45.00"
+                      required>
                   </div>
                   <div class="form-hint">Baseline ticket size is $50.00. Transfers > 4x or 10x will be flagged.</div>
                 </div>
@@ -312,7 +321,8 @@
                     <label class="form-label" for="wb-token">Transaction Token</label>
                     <div style="display: flex; gap: 6px;">
                       <input type="text" id="wb-token" class="input-field" value="TX_PAYMENT_99" required>
-                      <button type="button" id="wb-btn-random" class="btn btn-secondary btn-sm" title="Generate New ID">🎲</button>
+                      <button type="button" id="wb-btn-random" class="btn btn-secondary btn-sm"
+                        title="Generate New ID">🎲</button>
                     </div>
                   </div>
                 </div>
@@ -347,7 +357,8 @@
                   <input type="checkbox" id="wb-simulate-failure">
                   <div>
                     <strong>Simulate Downstream Server Crash</strong>
-                    <div style="font-size: 11px; color: var(--text-muted);">Tests exponential backoff retries and isolation into the Dead Letter Queue.</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">Tests exponential backoff retries and
+                      isolation into the Dead Letter Queue.</div>
                   </div>
                 </label>
 
@@ -419,9 +430,13 @@
               </div>
 
               <!-- Reasons Citation -->
-              <div style="background-color: var(--bg-card-subtle); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">Engine Reasoning:</div>
-                <div id="wb-reasons-box" style="font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono);">
+              <div
+                style="background-color: var(--bg-card-subtle); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                <div
+                  style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">
+                  Engine Reasoning:</div>
+                <div id="wb-reasons-box"
+                  style="font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono);">
                   No evaluation run yet.
                 </div>
               </div>
@@ -453,7 +468,8 @@
           <div class="card">
             <div class="card-title-row">
               <div class="card-title">Live Transaction Activity Log</div>
-              <div id="stream-status-text" class="card-subtitle">Stream is currently paused. Click 'Start Real-Time Stream' to run ~5 tx/sec.</div>
+              <div id="stream-status-text" class="card-subtitle">Stream is currently paused. Click 'Start Real-Time
+                Stream' to run ~5 tx/sec.</div>
             </div>
 
             <div class="table-responsive" style="max-height: 600px;">
@@ -489,7 +505,8 @@
           <div class="view-header">
             <div>
               <h1 class="view-heading">High-Concurrency Stress Harness</h1>
-              <p class="view-subheading">Test how many transactions VortexFlow can screen per second without thread exhaustion.</p>
+              <p class="view-subheading">Test how many transactions VortexFlow can screen per second without thread
+                exhaustion.</p>
             </div>
           </div>
 
@@ -538,7 +555,8 @@
               </div>
               <div class="dist-bar-track">
                 <div id="dist-seg-app" class="dist-seg" style="width: 70%; background-color: var(--color-green);"></div>
-                <div id="dist-seg-flag" class="dist-seg" style="width: 20%; background-color: var(--color-amber);"></div>
+                <div id="dist-seg-flag" class="dist-seg" style="width: 20%; background-color: var(--color-amber);">
+                </div>
                 <div id="dist-seg-rej" class="dist-seg" style="width: 10%; background-color: var(--color-red);"></div>
               </div>
               <div style="display: flex; gap: 20px; font-size: 12px;">
@@ -558,7 +576,8 @@
           <div class="view-header">
             <div>
               <h1 class="view-heading">Quarantine & Dead Letter Queue (DLQ)</h1>
-              <p class="view-subheading">Fault isolation log for transactions that encountered downstream network timeouts or third-party crashes.</p>
+              <p class="view-subheading">Fault isolation log for transactions that encountered downstream network
+                timeouts or third-party crashes.</p>
             </div>
             <div style="display: flex; gap: 8px;">
               <button id="btn-dlq-refresh" class="btn btn-secondary">Refresh</button>
@@ -571,7 +590,10 @@
               <div class="card-title">Why do transactions end up here?</div>
             </div>
             <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 16px;">
-              If a downstream banking partner or AI scoring service goes offline or times out, VortexFlow avoids dropping the transaction. It automatically retries 3 times using exponential backoff with jitter. If still unreachable, the transaction is quarantined into this Dead Letter Queue with full diagnostic metadata, preventing pipeline bottlenecks.
+              If a downstream banking partner or AI scoring service goes offline or times out, VortexFlow avoids
+              dropping the transaction. It automatically retries 3 times using exponential backoff with jitter. If still
+              unreachable, the transaction is quarantined into this Dead Letter Queue with full diagnostic metadata,
+              preventing pipeline bottlenecks.
             </p>
 
             <div class="table-responsive">
@@ -604,7 +626,8 @@
           <div class="view-header">
             <div>
               <h1 class="view-heading">How VortexFlow Works Under the Hood</h1>
-              <p class="view-subheading">Plain-English explanation of the four core innovations powering this architecture.</p>
+              <p class="view-subheading">Plain-English explanation of the four core innovations powering this
+                architecture.</p>
             </div>
           </div>
 
@@ -613,7 +636,10 @@
               <div class="guide-icon">⚡</div>
               <div class="guide-title">1. Java 21 Virtual Threads</div>
               <div class="guide-text">
-                Traditional servers crash when thousands of requests arrive because each request requires a heavy operating system thread (hitting a ceiling at ~2,000 threads). VortexFlow uses Java 21 Virtual Threads, executing thousands of concurrent payment screenings in user-space heap memory with virtually zero memory overhead.
+                Traditional servers crash when thousands of requests arrive because each request requires a heavy
+                operating system thread (hitting a ceiling at ~2,000 threads). VortexFlow uses Java 21 Virtual Threads,
+                executing thousands of concurrent payment screenings in user-space heap memory with virtually zero
+                memory overhead.
               </div>
             </div>
 
@@ -621,7 +647,9 @@
               <div class="guide-icon">⏱️</div>
               <div class="guide-title">2. 60-Second Sliding Window</div>
               <div class="guide-text">
-                Card fraud often happens in bursts. VortexFlow tracks accounts in real time across a 60-second sliding time horizon using localized queues. Timestamps older than 60 seconds are discarded automatically in amortized O(k) time without needing slow database table locks.
+                Card fraud often happens in bursts. VortexFlow tracks accounts in real time across a 60-second sliding
+                time horizon using localized queues. Timestamps older than 60 seconds are discarded automatically in
+                amortized O(k) time without needing slow database table locks.
               </div>
             </div>
 
@@ -629,7 +657,9 @@
               <div class="guide-icon">🔁</div>
               <div class="guide-title">3. Zero-Duplicate Idempotency</div>
               <div class="guide-text">
-                When mobile phones lose Wi-Fi, apps often retry paying. VortexFlow assigns a unique token to every evaluation. If the same token arrives a second time, the engine returns the cached decision in 0 milliseconds without charging the customer twice.
+                When mobile phones lose Wi-Fi, apps often retry paying. VortexFlow assigns a unique token to every
+                evaluation. If the same token arrives a second time, the engine returns the cached decision in 0
+                milliseconds without charging the customer twice.
               </div>
             </div>
 
@@ -637,7 +667,9 @@
               <div class="guide-icon">🛡️</div>
               <div class="guide-title">4. Dead Letter Queue (DLQ)</div>
               <div class="guide-text">
-                If downstream bank APIs crash, VortexFlow protects customer money. Instead of failing blindly, it retries 3 times with exponential backoff. If it still fails, the event is quarantined into an isolated queue so engineers can reprocess it safely.
+                If downstream bank APIs crash, VortexFlow protects customer money. Instead of failing blindly, it
+                retries 3 times with exponential backoff. If it still fails, the event is quarantined into an isolated
+                queue so engineers can reprocess it safely.
               </div>
             </div>
           </div>
@@ -649,4 +681,5 @@
 
   <script src="/static/app.js?v=2.0.1"></script>
 </body>
+
 </html>
