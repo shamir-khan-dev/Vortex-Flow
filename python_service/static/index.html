@@ -3,470 +3,648 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VortexFlow | Real-Time Financial Fraud & Stream Engine</title>
+  <title>VortexFlow | Real-Time Financial Fraud & Stream Screening</title>
   <link rel="stylesheet" href="/static/app.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230284c7'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/></svg>">
 </head>
 <body>
-  <div class="app-layout">
+  <div class="app-wrapper">
 
-    <!-- TOP NAVIGATION -->
-    <header class="top-nav">
-      <div class="nav-brand">
-        <span class="brand-badge">VF</span>
-        <div class="brand-text">
-          <h1>VORTEXFLOW CONSOLE</h1>
-          <div class="sub-brand">Dual-Core Financial Event Stream & Real-Time Fraud Engine</div>
-        </div>
-      </div>
-
-      <div class="nav-meta">
-        <div class="runtime-tags">
-          <span class="tag tag-java">Java 21 Virtual Threads</span>
-          <span class="tag tag-python">Python 3.13 Heuristics</span>
-        </div>
-        <div class="status-pill">
-          <span class="pulse-dot"></span>
-          <span>Engine Online</span>
-        </div>
-        <button id="btn-reset-gateway" class="btn btn-secondary btn-sm" title="Clear in-memory deduplication and velocity windows">
-          Reset In-Memory State
-        </button>
-      </div>
-    </header>
-
-    <!-- SYSTEM KPIS STRIP -->
-    <section class="kpi-strip" aria-label="System Vitals">
-      <div class="kpi-card">
-        <div class="kpi-label">Total Processed</div>
-        <div class="kpi-value text-cyan" id="kpi-total-processed">0</div>
-        <div class="kpi-caption">Exact-once screened</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Approved</div>
-        <div class="kpi-value text-emerald" id="kpi-approved">0</div>
-        <div class="kpi-caption">Normal transactions</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Flagged for Review</div>
-        <div class="kpi-value text-amber" id="kpi-flagged">0</div>
-        <div class="kpi-caption">Velocity / Ticket bursts</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Rejected</div>
-        <div class="kpi-value text-rose" id="kpi-rejected">0</div>
-        <div class="kpi-caption">Critical anomalies / OFAC</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Tracked Accounts</div>
-        <div class="kpi-value text-cyan" id="kpi-active-accounts">0</div>
-        <div class="kpi-caption">Active in 60s window</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Dead Letter Queue</div>
-        <div class="kpi-value text-purple" id="kpi-dlq-count">0</div>
-        <div class="kpi-caption">Quarantined events</div>
-      </div>
-    </section>
-
-    <!-- ONE-CLICK SIMULATION PRESETS -->
-    <section class="presets-section">
-      <div class="presets-header">
-        <span class="section-title">ONE-CLICK SIMULATION PRESETS</span>
-        <span class="section-hint">— Click any scenario to run it live through the pipeline</span>
-      </div>
-      <div class="presets-grid">
-        <button class="preset-btn" data-preset="coffee" title="Standard low-risk retail payment">
-          <span class="preset-icon">☕</span>
-          <div class="preset-info">
-            <span class="preset-name">Coffee Purchase</span>
-            <span class="preset-meta">$4.50 • US • Approved</span>
-          </div>
-        </button>
-
-        <button class="preset-btn" data-preset="velocity" title="Rapid burst of 6 transactions within 2 seconds">
-          <span class="preset-icon">⚡</span>
-          <div class="preset-info">
-            <span class="preset-name">Velocity Burst</span>
-            <span class="preset-meta">6 tx in 2s • Window Spill</span>
-          </div>
-        </button>
-
-        <button class="preset-btn" data-preset="whale" title="High-ticket transaction exceeding 10x baseline ticket size">
-          <span class="preset-icon">🐋</span>
-          <div class="preset-info">
-            <span class="preset-name">Whale Wire</span>
-            <span class="preset-meta">$75,000 • 15x Baseline</span>
-          </div>
-        </button>
-
-        <button class="preset-btn" data-preset="sanction" title="Transaction originating from comprehensively sanctioned jurisdiction">
-          <span class="preset-icon">🚩</span>
-          <div class="preset-info">
-            <span class="preset-name">Sanctioned Geo</span>
-            <span class="preset-meta">KP (North Korea) • OFAC</span>
-          </div>
-        </button>
-
-        <button class="preset-btn" data-preset="geojump" title="Rapid cross-border hop without physical travel time">
-          <span class="preset-icon">✈️</span>
-          <div class="preset-info">
-            <span class="preset-name">Rapid Geo Jump</span>
-            <span class="preset-meta">US → CA In Seconds</span>
-          </div>
-        </button>
-
-        <button class="preset-btn" data-preset="idempotent" title="Duplicate transaction token retransmitted over the wire">
-          <span class="preset-icon">🔁</span>
-          <div class="preset-info">
-            <span class="preset-name">Idempotency Retest</span>
-            <span class="preset-meta">Instant 0ms Cache Hit</span>
-          </div>
-        </button>
-
-        <button class="preset-btn" data-preset="timeout" title="Simulates downstream timeout with 3x retry exhaustion into DLQ">
-          <span class="preset-icon">⚠️</span>
-          <div class="preset-info">
-            <span class="preset-name">Downstream Timeout</span>
-            <span class="preset-meta">3x Backoff → Quarantined</span>
-          </div>
-        </button>
-      </div>
-    </section>
-
-    <!-- MAIN WORKSPACE -->
-    <main class="workspace-grid">
-
-      <!-- LEFT COLUMN: TRANSACTION SCREENER & PIPELINE STEPPER -->
-      <section class="panel" aria-label="Transaction Screener">
-        <div class="panel-header">
-          <h2>Interactive Transaction Screener</h2>
-          <span class="panel-badge">Step-by-Step Inspector</span>
-        </div>
-
-        <!-- Screener Form -->
-        <form id="screener-form" class="screener-form">
-          <div class="form-row">
-            <div class="form-group flex-2">
-              <label for="input-tx-id">Transaction Token</label>
-              <div class="input-with-action">
-                <input type="text" id="input-tx-id" required value="TX_MANUAL_DEMO">
-                <button type="button" id="btn-random-tx" class="btn btn-secondary btn-sm" title="Generate New Unique ID">New</button>
-              </div>
-            </div>
-            <div class="form-group flex-2">
-              <label for="input-acc-id">Account ID</label>
-              <input type="text" id="input-acc-id" required value="ACC_MERCHANT_101">
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group flex-1">
-              <label for="input-amount">Amount ($)</label>
-              <div class="input-prefix-wrap">
-                <span class="input-prefix">$</span>
-                <input type="number" id="input-amount" step="0.01" min="0.01" required value="32.50">
-              </div>
-            </div>
-            <div class="form-group flex-1">
-              <label for="select-country">Country</label>
-              <select id="select-country">
-                <option value="US">US - United States</option>
-                <option value="CA">CA - Canada</option>
-                <option value="GB">GB - United Kingdom</option>
-                <option value="DE">DE - Germany</option>
-                <option value="FR">FR - France</option>
-                <option value="JP">JP - Japan</option>
-                <option value="KP">KP - North Korea (Sanctioned)</option>
-                <option value="IR">IR - Iran (Sanctioned)</option>
-                <option value="SY">SY - Syria (Sanctioned)</option>
-                <option value="CU">CU - Cuba (Sanctioned)</option>
-              </select>
-            </div>
-            <div class="form-group flex-1">
-              <label for="select-prev-country">Previous Geo</label>
-              <select id="select-prev-country">
-                <option value="US">US - Domestic</option>
-                <option value="CA">CA - Canada</option>
-                <option value="GB">GB - United Kingdom</option>
-                <option value="FR">FR - France</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row form-options">
-            <label class="checkbox-label">
-              <input type="checkbox" id="check-failure">
-              <span>Simulate Downstream Network Failure & 3x Retry Exhaustion (Routes to DLQ)</span>
-            </label>
-          </div>
-
-          <button type="submit" id="btn-submit-tx" class="btn btn-primary btn-block">
-            Screen Transaction Through Dual-Core Engine
-          </button>
-        </form>
-
-        <!-- Pipeline Execution Stepper -->
-        <div class="pipeline-flow-wrapper">
-          <div class="pipeline-header">
-            <h3>REAL-TIME EVALUATION PIPELINE</h3>
-            <span id="eval-latency-badge" class="latency-chip">0 µs latency</span>
-          </div>
-
-          <div class="pipeline-stages">
-            <!-- Stage 1 -->
-            <div class="stage-card" id="stage-1">
-              <div>
-                <span class="stage-number">01</span>
-                <div class="stage-title">Idempotency</div>
-                <div class="stage-desc">Token deduplication in atomic cache</div>
-              </div>
-              <span id="stage-1-badge" class="stage-status-badge badge-pending">PENDING</span>
-            </div>
-
-            <!-- Stage 2 -->
-            <div class="stage-card" id="stage-2">
-              <div>
-                <span class="stage-number">02</span>
-                <div class="stage-title">Velocity 60s</div>
-                <div class="stage-desc">Sliding window O(k) amortized eviction</div>
-              </div>
-              <span id="stage-2-badge" class="stage-status-badge badge-pending">0 tx in 60s</span>
-            </div>
-
-            <!-- Stage 3 -->
-            <div class="stage-card" id="stage-3">
-              <div>
-                <span class="stage-number">03</span>
-                <div class="stage-title">Risk Engine</div>
-                <div class="stage-desc">Vectorized multi-factor heuristic rules</div>
-              </div>
-              <span id="stage-3-badge" class="stage-status-badge badge-pending">SCORE: --</span>
-            </div>
-
-            <!-- Stage 4 -->
-            <div class="stage-card" id="stage-4">
-              <div>
-                <span class="stage-number">04</span>
-                <div class="stage-title">Dispatch / DLQ</div>
-                <div class="stage-desc">Commit result or quarantine to DLQ</div>
-              </div>
-              <span id="stage-4-badge" class="stage-status-badge badge-pending">READY</span>
-            </div>
-          </div>
-
-          <!-- Outcome Box -->
-          <div class="outcome-box">
-            <div class="outcome-header">
-              <span id="outcome-verdict-pill" class="verdict-pill">AWAITING EVALUATION</span>
-              <div class="risk-score-display">
-                <span class="score-label">Risk Score:</span>
-                <span id="outcome-score-val" class="score-val">0.0</span>
-                <span class="score-max">/ 100</span>
-              </div>
-            </div>
-
-            <div class="factor-breakdown">
-              <div class="factor-row">
-                <span class="factor-name">Ticket Size (wt 35)</span>
-                <div class="factor-bar-wrap"><div id="bar-ticket" class="factor-bar" style="width: 0%;"></div></div>
-                <span id="pts-ticket" class="factor-pts">+0</span>
-              </div>
-              <div class="factor-row">
-                <span class="factor-name">Velocity Burst (wt 50)</span>
-                <div class="factor-bar-wrap"><div id="bar-velocity" class="factor-bar" style="width: 0%;"></div></div>
-                <span id="pts-velocity" class="factor-pts">+0</span>
-              </div>
-              <div class="factor-row">
-                <span class="factor-name">Geo / Sanctions (wt 25)</span>
-                <div class="factor-bar-wrap"><div id="bar-geo" class="factor-bar" style="width: 0%;"></div></div>
-                <span id="pts-geo" class="factor-pts">+0</span>
-              </div>
-            </div>
-
-            <div class="reasons-list-wrap">
-              <span class="reasons-title">EVALUATION REASONS:</span>
-              <ul id="outcome-reasons-list" class="reasons-list">
-                <li>Submit a transaction or click a preset to inspect rule citations.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- RIGHT COLUMN: STREAM FEED & LOAD BENCHMARK -->
-      <section class="panel" aria-label="Stream Feed and Benchmarks">
-        <div class="panel-tabs">
-          <button class="tab-btn active" data-tab="stream-tab">Live Stream Activity Feed</button>
-          <button class="tab-btn" data-tab="bench-tab">Load Benchmark Suite</button>
-        </div>
-
-        <!-- TAB 1: STREAM FEED -->
-        <div id="stream-tab" class="tab-content active">
-          <div class="stream-controls">
-            <div class="stream-ctrl-left">
-              <button id="btn-toggle-stream" class="btn btn-primary btn-sm">▶ Start Live Stream</button>
-              <button id="btn-clear-table" class="btn btn-secondary btn-sm">Clear Feed</button>
-            </div>
-            <span id="stream-rate-lbl" class="stream-rate-indicator">Stream: Paused</span>
-          </div>
-
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Token</th>
-                  <th>Account</th>
-                  <th>Amount</th>
-                  <th>Geo</th>
-                  <th>Vel</th>
-                  <th>Decision</th>
-                  <th>Latency</th>
-                </tr>
-              </thead>
-              <tbody id="stream-table-body">
-                <tr class="empty-row">
-                  <td colspan="8">No transactions evaluated yet. Screen a transaction or start live stream.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- TAB 2: LOAD BENCHMARK -->
-        <div id="bench-tab" class="tab-content">
-          <div class="bench-hero">
-            <h3>High-Concurrency Stress Harness</h3>
-            <p>Fires asynchronous transaction bursts across multiple accounts to measure throughput (tx/sec) and latency percentiles under high load.</p>
-          </div>
-
-          <div class="bench-actions">
-            <button class="btn btn-secondary btn-bench-run" data-count="100">Simulate 100 Events</button>
-            <button class="btn btn-secondary btn-bench-run" data-count="500">Simulate 500 Events</button>
-            <button class="btn btn-emerald btn-bench-run" data-count="2500">Stress Test 2,500 Events</button>
-          </div>
-
-          <div class="bench-kpi-grid">
-            <div class="bench-kpi">
-              <div id="bench-val-throughput" class="bench-kpi-val text-cyan">--</div>
-              <div class="bench-kpi-lbl">Throughput (tx/s)</div>
-            </div>
-            <div class="bench-kpi">
-              <div id="bench-val-duration" class="bench-kpi-val text-primary">--</div>
-              <div class="bench-kpi-lbl">Duration</div>
-            </div>
-            <div class="bench-kpi">
-              <div id="bench-val-p50" class="bench-kpi-val text-emerald">--</div>
-              <div class="bench-kpi-lbl">p50 Latency</div>
-            </div>
-            <div class="bench-kpi">
-              <div id="bench-val-p95" class="bench-kpi-val text-amber">--</div>
-              <div class="bench-kpi-lbl">p95 Latency</div>
-            </div>
-            <div class="bench-kpi">
-              <div id="bench-val-p99" class="bench-kpi-val text-rose">--</div>
-              <div class="bench-kpi-lbl">p99 Latency</div>
-            </div>
-          </div>
-
-          <div class="bench-dist-bar-wrap">
-            <span class="bench-dist-title">DECISION DISTRIBUTION</span>
-            <div class="bench-stacked-bar">
-              <div id="seg-approved" class="dist-segment seg-app" style="width: 70%;"></div>
-              <div id="seg-flagged" class="dist-segment seg-flag" style="width: 20%;"></div>
-              <div id="seg-rejected" class="dist-segment seg-rej" style="width: 10%;"></div>
-            </div>
-            <div class="bench-dist-legend">
-              <span class="legend-item"><span class="dot dot-app"></span> Approved: <b id="legend-approved-cnt">0</b></span>
-              <span class="legend-item"><span class="dot dot-flag"></span> Flagged: <b id="legend-flagged-cnt">0</b></span>
-              <span class="legend-item"><span class="dot dot-rej"></span> Rejected: <b id="legend-rejected-cnt">0</b></span>
-            </div>
-            <div id="bench-status" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Ready to run benchmark.</div>
-          </div>
-        </div>
-
-      </section>
-    </main>
-
-    <!-- BOTTOM SUBTABS: ACTIVE SLIDING WINDOWS & DLQ -->
-    <section class="bottom-tabs-section">
-      <div class="sub-tabs-header">
-        <button class="sub-tab-btn active" data-subtab="windows-tab">60s Sliding Window Accounts Monitor</button>
-        <button class="sub-tab-btn" data-subtab="dlq-tab">Dead Letter Queue Inspector</button>
-        <button class="sub-tab-btn" data-subtab="arch-tab">System Architecture Blueprint</button>
-      </div>
-
-      <!-- SUBTAB 1: SLIDING WINDOWS -->
-      <div id="windows-tab" class="sub-tab-content active">
-        <div class="subtab-actions">
-          <span class="subtab-hint">Real-time status of accounts actively accumulating velocity within their 60-second horizon (limit: 5 tx):</span>
-        </div>
-        <div id="accounts-grid" class="accounts-grid">
-          <div class="empty-state">No accounts active in sliding window yet. Run a velocity preset or stream to populate.</div>
-        </div>
-      </div>
-
-      <!-- SUBTAB 2: DEAD LETTER QUEUE -->
-      <div id="dlq-tab" class="sub-tab-content">
-        <div class="subtab-actions">
-          <span class="subtab-hint">Transactions isolated after downstream timeouts and 3x exponential backoff exhaustion:</span>
+    <!-- SIDEBAR NAVIGATION -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-row">
+          <div class="brand-icon-box">VF</div>
           <div>
-            <button id="btn-refresh-dlq" class="btn btn-secondary btn-sm">Refresh</button>
-            <button id="btn-clear-dlq" class="btn btn-secondary btn-sm">Clear DLQ</button>
-          </div>
-        </div>
-        <div class="dlq-table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Timestamp</th>
-                <th>Transaction Token</th>
-                <th>Account</th>
-                <th>Amount</th>
-                <th>Retries</th>
-                <th>Fault Reason</th>
-              </tr>
-            </thead>
-            <tbody id="dlq-table-body">
-              <tr class="empty-row">
-                <td colspan="6">Dead Letter Queue is empty. No faulted transactions quarantined.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- SUBTAB 3: ARCHITECTURE BLUEPRINT -->
-      <div id="arch-tab" class="sub-tab-content">
-        <div class="arch-body">
-          <div class="arch-card">
-            <h4>Java 21 Virtual Threads</h4>
-            <p>Utilizes <code>Executors.newVirtualThreadPerTaskExecutor()</code>. Traditional OS thread pools saturate at 2,000–5,000 threads. Virtual threads run in user-space heap memory, scaling to 100,000+ concurrent ingestion tasks with non-blocking dispatch.</p>
-          </div>
-          <div class="arch-card">
-            <h4>Sliding Window Velocity Accumulator</h4>
-            <p>Maintains a <code>ConcurrentHashMap</code> mapping accounts to thread-safe <code>ArrayDeque</code> timestamp queues. Older timestamps are evicted in O(k) amortized time without table-level database locks.</p>
-          </div>
-          <div class="arch-card">
-            <h4>Distributed Idempotency Layer</h4>
-            <p>Enforces exact-once processing semantics. Every incoming transaction ID is recorded with its result. Retried payment packets return instant cached evaluations with 0ms overhead, preventing double charging.</p>
-          </div>
-          <div class="arch-card">
-            <h4>Dead Letter Queue & Exponential Backoff</h4>
-            <p>When downstream consumers or risk models experience timeouts, transactions are retried up to 3 times with exponential backoff before being safely routed to the DLQ with full diagnostic metadata.</p>
+            <div class="brand-title">VortexFlow</div>
+            <div class="brand-tagline">Fraud & Stream Screening</div>
           </div>
         </div>
       </div>
-    </section>
 
-    <!-- FOOTER -->
-    <footer class="app-footer">
-      <div>VortexFlow Engine • Dual-Core Ingestion Gateway</div>
-      <div>Run locally on <code>http://127.0.0.1:8000</code> • Verified pass on 100% test suites</div>
-    </footer>
+      <!-- CURRENT CONTEXT CARD -->
+      <div class="context-badge-card">
+        <div class="context-badge-label">Active Workspace</div>
+        <div class="context-badge-title">
+          <span class="dot-pulse"></span>
+          <span>Live Engine Online</span>
+        </div>
+        <div class="context-badge-desc">Port 8000 • Screening Live Events</div>
+      </div>
 
+      <!-- NAVIGATION LINKS -->
+      <nav class="sidebar-nav">
+        <div class="nav-section-title">Main Menu</div>
+        <a class="nav-link active" data-target="view-overview">
+          <span class="nav-icon">📊</span>
+          <span>Dashboard Overview</span>
+        </a>
+        <a class="nav-link" data-target="view-screener">
+          <span class="nav-icon">💳</span>
+          <span>Transaction Screener</span>
+        </a>
+        <a class="nav-link" data-target="view-stream">
+          <span class="nav-icon">⚡</span>
+          <span>Live Stream Feed</span>
+        </a>
+        <a class="nav-link" data-target="view-benchmark">
+          <span class="nav-icon">🚀</span>
+          <span>Stress Benchmark</span>
+        </a>
+        <a class="nav-link" data-target="view-dlq">
+          <span class="nav-icon">🛡️</span>
+          <span>Quarantine & DLQ</span>
+          <span id="sidebar-dlq-badge" class="nav-badge">0</span>
+        </a>
+
+        <div class="nav-section-title">Documentation</div>
+        <a class="nav-link" data-target="view-guide">
+          <span class="nav-icon">💡</span>
+          <span>How VortexFlow Works</span>
+        </a>
+      </nav>
+
+      <!-- SIDEBAR FOOTER -->
+      <div class="sidebar-footer">
+        <div class="tech-stack-row">
+          <span class="tech-chip">Java 21 Virtual Threads</span>
+          <span class="tech-chip">Python 3.13</span>
+        </div>
+        <button id="btn-reset-state" class="btn btn-secondary btn-sm btn-block">
+          ↻ Reset In-Memory State
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="main-content">
+
+      <!-- TOP HEADER BAR -->
+      <header class="top-header">
+        <div class="header-breadcrumbs">
+          <span class="bc-root">VortexFlow Platform</span>
+          <span class="bc-sep">/</span>
+          <span id="breadcrumb-current-view" class="bc-current">Dashboard Overview</span>
+        </div>
+
+        <div class="header-actions">
+          <div class="status-pill-header">
+            <span class="dot-pulse"></span>
+            <span>Production Simulation • Dual-Core Ingest</span>
+          </div>
+          <button id="btn-quick-test" class="btn btn-primary btn-sm">
+            ⚡ Quick Test Transaction
+          </button>
+        </div>
+      </header>
+
+      <!-- CONTEXT BANNER -->
+      <div class="context-banner">
+        <div class="banner-left">
+          <div class="banner-icon">🛡️</div>
+          <div>
+            <div class="banner-title">What is VortexFlow?</div>
+            <div class="banner-desc">A real-time financial security gateway. It catches stolen cards, automated bot attacks, and duplicate payments in sub-milliseconds before money moves.</div>
+          </div>
+        </div>
+        <div class="banner-right">
+          <span style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">URL: http://127.0.0.1:8000</span>
+        </div>
+      </div>
+
+      <!-- PAGES WRAPPER -->
+      <main class="page-container">
+
+        <!-- ====================================================================
+             VIEW 1: DASHBOARD OVERVIEW
+             ==================================================================== -->
+        <section id="view-overview" class="view-section active">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Real-Time Risk Dashboard</h1>
+              <p class="view-subheading">High-level telemetry of screened transactions, detected fraud, and engine capacity.</p>
+            </div>
+          </div>
+
+          <!-- 4 PRIMARY KPI CARDS -->
+          <div class="kpi-grid">
+            <div class="kpi-box border-accent-blue">
+              <div class="kpi-top">
+                <span class="kpi-name">Total Screened</span>
+                <span class="kpi-icon">📈</span>
+              </div>
+              <div id="ov-total" class="kpi-number color-blue">0</div>
+              <div id="ov-rate" class="kpi-desc">0.0 payments / sec</div>
+            </div>
+
+            <div class="kpi-box border-accent-green">
+              <div class="kpi-top">
+                <span class="kpi-name">Safe & Approved</span>
+                <span class="kpi-icon">✅</span>
+              </div>
+              <div id="ov-approved" class="kpi-number color-green">0</div>
+              <div id="ov-approved-pct" class="kpi-desc">0.0% clean traffic</div>
+            </div>
+
+            <div class="kpi-box border-accent-amber">
+              <div class="kpi-top">
+                <span class="kpi-name">Suspicious / Flagged</span>
+                <span class="kpi-icon">⚠️</span>
+              </div>
+              <div id="ov-flagged" class="kpi-number color-amber">0</div>
+              <div id="ov-flagged-pct" class="kpi-desc">0.0% anomalous</div>
+            </div>
+
+            <div class="kpi-box border-accent-red">
+              <div class="kpi-top">
+                <span class="kpi-name">Hard Blocked</span>
+                <span class="kpi-icon">🛑</span>
+              </div>
+              <div id="ov-rejected" class="kpi-number color-red">0</div>
+              <div id="ov-rejected-pct" class="kpi-desc">0.0% blocked</div>
+            </div>
+          </div>
+
+          <!-- ONE-CLICK TEST SCENARIOS (Card Grid) -->
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <div class="card-title">🧪 Try a Payment Scenario (1-Click Demos)</div>
+                <div class="card-subtitle">Click any scenario below to see how the engine instantly decides whether to approve, flag, or block the payment.</div>
+              </div>
+            </div>
+
+            <div class="scenarios-grid">
+              <!-- Scenario 1 -->
+              <div class="scenario-card" data-scenario="coffee">
+                <div class="scenario-header">
+                  <div class="scenario-icon">☕</div>
+                  <div class="scenario-title">Legitimate Purchase</div>
+                </div>
+                <div class="scenario-body">Normal $4.50 coffee payment. Standard location, normal speed.</div>
+                <span class="scenario-badge-pill badge-approved">Result: Approved (Score: 0.0)</span>
+              </div>
+
+              <!-- Scenario 2 -->
+              <div class="scenario-card" data-scenario="velocity">
+                <div class="scenario-header">
+                  <div class="scenario-icon">⚡</div>
+                  <div class="scenario-title">Automated Bot Attack</div>
+                </div>
+                <div class="scenario-body">Attacker spams 6 transactions in 2 seconds. Exceeds the 60s limit.</div>
+                <span class="scenario-badge-pill badge-flagged">Result: Flagged (Velocity Spill)</span>
+              </div>
+
+              <!-- Scenario 3 -->
+              <div class="scenario-card" data-scenario="whale">
+                <div class="scenario-header">
+                  <div class="scenario-icon">💰</div>
+                  <div class="scenario-title">Huge Transfer ($85,000)</div>
+                </div>
+                <div class="scenario-body">Payment amount is 17x larger than user's normal baseline ticket.</div>
+                <span class="scenario-badge-pill badge-flagged">Result: Flagged (Ticket Spike)</span>
+              </div>
+
+              <!-- Scenario 4 -->
+              <div class="scenario-card" data-scenario="sanction">
+                <div class="scenario-header">
+                  <div class="scenario-icon">🚩</div>
+                  <div class="scenario-title">Blacklisted Country (KP)</div>
+                </div>
+                <div class="scenario-body">Payment originated from North Korea, violating OFAC sanctions.</div>
+                <span class="scenario-badge-pill badge-rejected">Result: Hard Blocked / Flagged</span>
+              </div>
+
+              <!-- Scenario 5 -->
+              <div class="scenario-card" data-scenario="geojump">
+                <div class="scenario-header">
+                  <div class="scenario-icon">✈️</div>
+                  <div class="scenario-title">Sudden Location Jump</div>
+                </div>
+                <div class="scenario-body">Card used in USA, then Canada seconds later without travel time.</div>
+                <span class="scenario-badge-pill badge-flagged">Result: Flagged (Geo Anomaly)</span>
+              </div>
+
+              <!-- Scenario 6 -->
+              <div class="scenario-card" data-scenario="idempotent">
+                <div class="scenario-header">
+                  <div class="scenario-icon">🔁</div>
+                  <div class="scenario-title">Accidental Double Click</div>
+                </div>
+                <div class="scenario-body">User double-taps 'Pay'. Second packet is deduplicated instantly at 0ms.</div>
+                <span class="scenario-badge-pill badge-blue">Result: Cache Hit (Zero Duplication)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- RECENT TRANSACTIONS TABLE -->
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <div class="card-title">🕒 Recent Transaction Stream</div>
+                <div class="card-subtitle">Last evaluated payments across the network.</div>
+              </div>
+              <button class="btn btn-secondary btn-sm nav-shortcut" data-target="view-stream">
+                View Full Live Feed →
+              </button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="modern-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Decision</th>
+                    <th>Transaction ID</th>
+                    <th>Account</th>
+                    <th>Amount</th>
+                    <th>Country</th>
+                    <th>Velocity (60s)</th>
+                    <th>Latency</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-recent-tbody">
+                  <tr class="empty-state-row">
+                    <td colspan="8">No payments evaluated yet. Click a scenario above or test a transaction!</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- ====================================================================
+             VIEW 2: TRANSACTION SCREENER
+             ==================================================================== -->
+        <section id="view-screener" class="view-section">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Interactive Transaction Screener</h1>
+              <p class="view-subheading">Manually customize and test any payment to inspect each stage of the fraud evaluation pipeline.</p>
+            </div>
+          </div>
+
+          <div class="screener-two-col">
+            <!-- LEFT COLUMN: INPUT FORM -->
+            <div class="card">
+              <div class="card-title-row">
+                <div class="card-title">1. Payment Parameters</div>
+              </div>
+
+              <form id="form-screen-workbench">
+                <div class="form-group-block">
+                  <label class="form-label" for="wb-amount">Payment Amount (USD)</label>
+                  <div class="currency-input">
+                    <span class="curr-symbol">$</span>
+                    <input type="number" id="wb-amount" class="input-field" step="0.01" min="0.01" value="45.00" required>
+                  </div>
+                  <div class="form-hint">Baseline ticket size is $50.00. Transfers > 4x or 10x will be flagged.</div>
+                </div>
+
+                <div class="input-row">
+                  <div class="form-group-block" style="flex: 1;">
+                    <label class="form-label" for="wb-account">Account ID</label>
+                    <input type="text" id="wb-account" class="input-field" value="ACC_RETAIL_441" required>
+                  </div>
+
+                  <div class="form-group-block" style="flex: 1;">
+                    <label class="form-label" for="wb-token">Transaction Token</label>
+                    <div style="display: flex; gap: 6px;">
+                      <input type="text" id="wb-token" class="input-field" value="TX_PAYMENT_99" required>
+                      <button type="button" id="wb-btn-random" class="btn btn-secondary btn-sm" title="Generate New ID">🎲</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="input-row">
+                  <div class="form-group-block" style="flex: 1;">
+                    <label class="form-label" for="wb-country">Origin Country</label>
+                    <select id="wb-country" class="input-field">
+                      <option value="US">🇺🇸 US - United States</option>
+                      <option value="CA">🇨🇦 CA - Canada</option>
+                      <option value="GB">🇬🇧 GB - United Kingdom</option>
+                      <option value="DE">🇩🇪 DE - Germany</option>
+                      <option value="FR">🇫🇷 FR - France</option>
+                      <option value="JP">🇯🇵 JP - Japan</option>
+                      <option value="KP">🇰🇵 KP - North Korea (Sanctioned)</option>
+                      <option value="IR">🇮🇷 IR - Iran (Sanctioned)</option>
+                      <option value="SY">🇸🇾 SY - Syria (Sanctioned)</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group-block" style="flex: 1;">
+                    <label class="form-label" for="wb-prev-country">Previous Location</label>
+                    <select id="wb-prev-country" class="input-field">
+                      <option value="US">🇺🇸 US - Domestic</option>
+                      <option value="CA">🇨🇦 CA - Canada</option>
+                      <option value="GB">🇬🇧 GB - United Kingdom</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label class="checkbox-card">
+                  <input type="checkbox" id="wb-simulate-failure">
+                  <div>
+                    <strong>Simulate Downstream Server Crash</strong>
+                    <div style="font-size: 11px; color: var(--text-muted);">Tests exponential backoff retries and isolation into the Dead Letter Queue.</div>
+                  </div>
+                </label>
+
+                <button type="submit" id="wb-btn-submit" class="btn btn-primary btn-block">
+                  🛡️ Run Fraud Screening Check
+                </button>
+              </form>
+            </div>
+
+            <!-- RIGHT COLUMN: STEP-BY-STEP RESULTS -->
+            <div class="card results-card">
+              <div class="card-title-row">
+                <div class="card-title">2. Screening Verdict & Inspection</div>
+                <span id="wb-latency-pill" class="verdict-latency">0 µs response</span>
+              </div>
+
+              <!-- Main Banner -->
+              <div id="wb-verdict-banner" class="verdict-hero-banner">
+                <div class="verdict-header-row">
+                  <span id="wb-verdict-title" class="verdict-title color-blue">AWAITING EVALUATION</span>
+                  <span id="wb-score-badge" class="scenario-badge-pill badge-blue">Risk Score: 0 / 100</span>
+                </div>
+                <div id="wb-verdict-desc" class="verdict-explanation">
+                  Configure the payment on the left and click "Run Fraud Screening Check", or pick a scenario above.
+                </div>
+              </div>
+
+              <!-- 4 Pipeline Stages Checklist -->
+              <div class="steps-checklist">
+                <!-- Step 1 -->
+                <div class="checklist-item">
+                  <div class="step-circle">1</div>
+                  <div class="step-details">
+                    <div class="step-header-text">Duplicate Payment Check (Idempotency)</div>
+                    <div class="step-sub-text">Verifies this transaction ID was not already processed.</div>
+                  </div>
+                  <span id="step-1-status" class="step-pill-right badge-blue">PENDING</span>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="checklist-item">
+                  <div class="step-circle">2</div>
+                  <div class="step-details">
+                    <div class="step-header-text">Bot Velocity Accumulator (60s Window)</div>
+                    <div class="step-sub-text">Checks if this account made > 5 payments in the last 60 seconds.</div>
+                  </div>
+                  <span id="step-2-status" class="step-pill-right badge-blue">0 tx in 60s</span>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="checklist-item">
+                  <div class="step-circle">3</div>
+                  <div class="step-details">
+                    <div class="step-header-text">Multi-Factor Risk Scoring Engine</div>
+                    <div class="step-sub-text">Evaluates ticket size ratio, velocity bursts, and sanction lists.</div>
+                  </div>
+                  <span id="step-3-status" class="step-pill-right badge-blue">Score: 0.0</span>
+                </div>
+
+                <!-- Step 4 -->
+                <div class="checklist-item">
+                  <div class="step-circle">4</div>
+                  <div class="step-details">
+                    <div class="step-header-text">Final Dispatch & Quarantine</div>
+                    <div class="step-sub-text">Routes approved payments to bank, or quarantines faults to DLQ.</div>
+                  </div>
+                  <span id="step-4-status" class="step-pill-right badge-blue">READY</span>
+                </div>
+              </div>
+
+              <!-- Reasons Citation -->
+              <div style="background-color: var(--bg-card-subtle); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">Engine Reasoning:</div>
+                <div id="wb-reasons-box" style="font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono);">
+                  No evaluation run yet.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- ====================================================================
+             VIEW 3: LIVE STREAM FEED
+             ==================================================================== -->
+        <section id="view-stream" class="view-section">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Live Transaction Feed</h1>
+              <p class="view-subheading">Watch simulated payments stream through the ingestion gateway in real time.</p>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+              <button id="btn-stream-toggle" class="btn btn-primary">
+                ▶ Start Real-Time Stream
+              </button>
+              <button id="btn-stream-clear" class="btn btn-secondary">
+                Clear Feed
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <div class="card-title">Live Transaction Activity Log</div>
+              <div id="stream-status-text" class="card-subtitle">Stream is currently paused. Click 'Start Real-Time Stream' to run ~5 tx/sec.</div>
+            </div>
+
+            <div class="table-responsive" style="max-height: 600px;">
+              <table class="modern-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Decision</th>
+                    <th>Transaction Token</th>
+                    <th>Account</th>
+                    <th>Amount</th>
+                    <th>Country</th>
+                    <th>Velocity (60s)</th>
+                    <th>Risk Score</th>
+                    <th>Latency</th>
+                  </tr>
+                </thead>
+                <tbody id="stream-feed-tbody">
+                  <tr class="empty-state-row">
+                    <td colspan="9">No transactions in feed. Start the live stream or screen a test payment.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- ====================================================================
+             VIEW 4: STRESS BENCHMARK
+             ==================================================================== -->
+        <section id="view-benchmark" class="view-section">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">High-Concurrency Stress Harness</h1>
+              <p class="view-subheading">Test how many transactions VortexFlow can screen per second without thread exhaustion.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <div class="card-title">Run a Concurrency Test</div>
+                <div class="card-subtitle">Select a batch size to simulate simultaneous customer traffic.</div>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button class="btn btn-secondary btn-run-bench" data-size="100">Simulate 100 Payments</button>
+                <button class="btn btn-secondary btn-run-bench" data-size="500">Simulate 500 Payments</button>
+                <button class="btn btn-primary btn-run-bench" data-size="2500">Stress Test 2,500 Payments</button>
+              </div>
+            </div>
+
+            <!-- GAUGE / STATS ROW -->
+            <div class="bench-kpi-row">
+              <div class="bench-card">
+                <div id="bench-speed" class="bench-val color-blue">--</div>
+                <div class="bench-lbl">Throughput (tx / sec)</div>
+              </div>
+              <div class="bench-card">
+                <div id="bench-time" class="bench-val" style="color:#fff;">--</div>
+                <div class="bench-lbl">Total Time</div>
+              </div>
+              <div class="bench-card">
+                <div id="bench-p50" class="bench-val color-green">--</div>
+                <div class="bench-lbl">p50 Median Latency</div>
+              </div>
+              <div class="bench-card">
+                <div id="bench-p95" class="bench-val color-amber">--</div>
+                <div class="bench-lbl">p95 Latency</div>
+              </div>
+              <div class="bench-card">
+                <div id="bench-p99" class="bench-val color-red">--</div>
+                <div class="bench-lbl">p99 Tail Latency</div>
+              </div>
+            </div>
+
+            <!-- DISTRIBUTION BAR -->
+            <div class="dist-bar-wrap">
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600;">
+                <span>Decision Breakdown</span>
+                <span id="bench-status-msg" style="color: var(--text-muted);">Ready to test.</span>
+              </div>
+              <div class="dist-bar-track">
+                <div id="dist-seg-app" class="dist-seg" style="width: 70%; background-color: var(--color-green);"></div>
+                <div id="dist-seg-flag" class="dist-seg" style="width: 20%; background-color: var(--color-amber);"></div>
+                <div id="dist-seg-rej" class="dist-seg" style="width: 10%; background-color: var(--color-red);"></div>
+              </div>
+              <div style="display: flex; gap: 20px; font-size: 12px;">
+                <span><b class="color-green">■ Approved:</b> <span id="dist-count-app">0</span></span>
+                <span><b class="color-amber">■ Flagged:</b> <span id="dist-count-flag">0</span></span>
+                <span><b class="color-red">■ Blocked:</b> <span id="dist-count-rej">0</span></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- ====================================================================
+             VIEW 5: QUARANTINE & DEAD LETTER QUEUE (DLQ)
+             ==================================================================== -->
+        <section id="view-dlq" class="view-section">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Quarantine & Dead Letter Queue (DLQ)</h1>
+              <p class="view-subheading">Fault isolation log for transactions that encountered downstream network timeouts or third-party crashes.</p>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button id="btn-dlq-refresh" class="btn btn-secondary">Refresh</button>
+              <button id="btn-dlq-clear" class="btn btn-secondary">Clear DLQ</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <div class="card-title">Why do transactions end up here?</div>
+            </div>
+            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 16px;">
+              If a downstream banking partner or AI scoring service goes offline or times out, VortexFlow avoids dropping the transaction. It automatically retries 3 times using exponential backoff with jitter. If still unreachable, the transaction is quarantined into this Dead Letter Queue with full diagnostic metadata, preventing pipeline bottlenecks.
+            </p>
+
+            <div class="table-responsive">
+              <table class="modern-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Transaction ID</th>
+                    <th>Account</th>
+                    <th>Amount</th>
+                    <th>Retry Attempts</th>
+                    <th>Failure Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="dlq-view-tbody">
+                  <tr class="empty-state-row">
+                    <td colspan="6">Dead Letter Queue is empty. All transactions are processing normally!</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- ====================================================================
+             VIEW 6: HOW IT WORKS GUIDE
+             ==================================================================== -->
+        <section id="view-guide" class="view-section">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">How VortexFlow Works Under the Hood</h1>
+              <p class="view-subheading">Plain-English explanation of the four core innovations powering this architecture.</p>
+            </div>
+          </div>
+
+          <div class="guide-grid">
+            <div class="guide-box">
+              <div class="guide-icon">⚡</div>
+              <div class="guide-title">1. Java 21 Virtual Threads</div>
+              <div class="guide-text">
+                Traditional servers crash when thousands of requests arrive because each request requires a heavy operating system thread (hitting a ceiling at ~2,000 threads). VortexFlow uses Java 21 Virtual Threads, executing thousands of concurrent payment screenings in user-space heap memory with virtually zero memory overhead.
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <div class="guide-icon">⏱️</div>
+              <div class="guide-title">2. 60-Second Sliding Window</div>
+              <div class="guide-text">
+                Card fraud often happens in bursts. VortexFlow tracks accounts in real time across a 60-second sliding time horizon using localized queues. Timestamps older than 60 seconds are discarded automatically in amortized O(k) time without needing slow database table locks.
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <div class="guide-icon">🔁</div>
+              <div class="guide-title">3. Zero-Duplicate Idempotency</div>
+              <div class="guide-text">
+                When mobile phones lose Wi-Fi, apps often retry paying. VortexFlow assigns a unique token to every evaluation. If the same token arrives a second time, the engine returns the cached decision in 0 milliseconds without charging the customer twice.
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <div class="guide-icon">🛡️</div>
+              <div class="guide-title">4. Dead Letter Queue (DLQ)</div>
+              <div class="guide-text">
+                If downstream bank APIs crash, VortexFlow protects customer money. Instead of failing blindly, it retries 3 times with exponential backoff. If it still fails, the event is quarantined into an isolated queue so engineers can reprocess it safely.
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
   </div>
 
   <script src="/static/app.js"></script>

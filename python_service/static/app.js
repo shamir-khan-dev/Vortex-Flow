@@ -1,659 +1,649 @@
-/* ==============================================================================
-   VORTEXFLOW CONSOLE - FRONTEND CLIENT CONTROLLER
-   Full interactive control for transaction screening, sliding window velocity,
-   idempotency deduplication, DLQ quarantine, and load benchmark execution.
-   ============================================================================== */
+/**
+ * VortexFlow Enterprise Dashboard Controller
+ * Seamless multi-view navigation, plain-English fraud verdicts,
+ * interactive payment testing, live streaming, and load benchmarking.
+ */
 
 (function () {
   'use strict';
 
   const API_BASE = window.location.origin;
 
-  // Application State
+  // Navigation Titles
+  const VIEW_TITLES = {
+    'view-overview': 'Dashboard Overview',
+    'view-screener': 'Transaction Screener & Inspector',
+    'view-stream': 'Live Transaction Stream Feed',
+    'view-benchmark': 'High-Concurrency Stress Benchmark',
+    'view-dlq': 'Quarantined Payments (Dead Letter Queue)',
+    'view-guide': 'Architecture & How It Works'
+  };
+
+  // Scenario Presets
+  const SCENARIOS = {
+    coffee: {
+      title: 'Legitimate Coffee Purchase',
+      account: 'ACC_COFFEE_LOVER_12',
+      amount: '4.50',
+      country: 'US',
+      prevCountry: 'US',
+      failure: false,
+      burst: 1
+    },
+    velocity: {
+      title: 'Automated Bot Burst Attack',
+      account: 'ACC_BURST_BOT_01',
+      amount: '22.00',
+      country: 'US',
+      prevCountry: 'US',
+      failure: false,
+      burst: 6 // fires 6 rapid payments to breach the 60s window
+    },
+    whale: {
+      title: 'Huge Wire Transfer Anomaly',
+      account: 'ACC_PRIVATE_WEALTH_77',
+      amount: '85000.00',
+      country: 'US',
+      prevCountry: 'US',
+      failure: false,
+      burst: 1
+    },
+    sanction: {
+      title: 'OFAC Sanctioned Jurisdiction',
+      account: 'ACC_SUSPICIOUS_ENTITY',
+      amount: '1250.00',
+      country: 'KP',
+      prevCountry: 'US',
+      failure: false,
+      burst: 1
+    },
+    geojump: {
+      title: 'Instant Cross-Border Location Jump',
+      account: 'ACC_CARD_TRAVELER',
+      amount: '320.00',
+      country: 'CA',
+      prevCountry: 'US',
+      failure: false,
+      burst: 1
+    },
+    idempotent: {
+      title: 'Duplicate Payment Retransmit',
+      account: 'ACC_DOUBLE_TAP_USER',
+      amount: '55.00',
+      country: 'US',
+      prevCountry: 'US',
+      failure: false,
+      fixedToken: 'TX_IDEMPOTENT_RETRY_TOKEN_777',
+      burst: 1
+    }
+  };
+
+  // Internal State
   const state = {
+    currentView: 'view-overview',
     isStreaming: false,
     streamTimer: null,
-    lastToken: null
+    totalProcessed: 0,
+    startTime: Date.now()
   };
 
-  // DOM Cache
-  const el = {
-    // KPIs
-    kpiTotal: document.getElementById('kpi-total-processed'),
-    kpiApproved: document.getElementById('kpi-approved'),
-    kpiFlagged: document.getElementById('kpi-flagged'),
-    kpiRejected: document.getElementById('kpi-rejected'),
-    kpiAccounts: document.getElementById('kpi-active-accounts'),
-    kpiDlq: document.getElementById('kpi-dlq-count'),
-    btnResetGateway: document.getElementById('btn-reset-gateway'),
+  // Helpers
+  function formatMoney(amount) {
+    return '$' + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
 
-    // Screener Form
-    form: document.getElementById('screener-form'),
-    inputTxId: document.getElementById('input-tx-id'),
-    btnRandomTx: document.getElementById('btn-random-tx'),
-    inputAccId: document.getElementById('input-acc-id'),
-    inputAmount: document.getElementById('input-amount'),
-    selectCountry: document.getElementById('select-country'),
-    selectPrevCountry: document.getElementById('select-prev-country'),
-    checkFailure: document.getElementById('check-failure'),
-    btnSubmit: document.getElementById('btn-submit-tx'),
-
-    // Pipeline Steps
-    latencyBadge: document.getElementById('eval-latency-badge'),
-    stage1Badge: document.getElementById('stage-1-badge'),
-    stage2Badge: document.getElementById('stage-2-badge'),
-    stage3Badge: document.getElementById('stage-3-badge'),
-    stage4Badge: document.getElementById('stage-4-badge'),
-    verdictPill: document.getElementById('outcome-verdict-pill'),
-    scoreVal: document.getElementById('outcome-score-val'),
-    barTicket: document.getElementById('bar-ticket'),
-    ptsTicket: document.getElementById('pts-ticket'),
-    barVelocity: document.getElementById('bar-velocity'),
-    ptsVelocity: document.getElementById('pts-velocity'),
-    barGeo: document.getElementById('bar-geo'),
-    ptsGeo: document.getElementById('pts-geo'),
-    reasonsList: document.getElementById('outcome-reasons-list'),
-
-    // Stream Table
-    streamTbody: document.getElementById('stream-table-body'),
-    btnToggleStream: document.getElementById('btn-toggle-stream'),
-    btnClearTable: document.getElementById('btn-clear-table'),
-    streamRateLbl: document.getElementById('stream-rate-lbl'),
-
-    // Benchmark
-    benchThroughput: document.getElementById('bench-val-throughput'),
-    benchDuration: document.getElementById('bench-val-duration'),
-    benchP50: document.getElementById('bench-val-p50'),
-    benchP95: document.getElementById('bench-val-p95'),
-    benchP99: document.getElementById('bench-val-p99'),
-    segApp: document.getElementById('seg-approved'),
-    segFlag: document.getElementById('seg-flagged'),
-    segRej: document.getElementById('seg-rejected'),
-    cntApp: document.getElementById('legend-approved-cnt'),
-    cntFlag: document.getElementById('legend-flagged-cnt'),
-    cntRej: document.getElementById('legend-rejected-cnt'),
-    benchStatus: document.getElementById('bench-status'),
-
-    // Subtabs & DLQ
-    accountsGrid: document.getElementById('accounts-grid'),
-    dlqTbody: document.getElementById('dlq-table-body'),
-    btnRefreshDlq: document.getElementById('btn-refresh-dlq'),
-    btnClearDlq: document.getElementById('btn-clear-dlq'),
-
-    // Preset & Tab Buttons
-    presetBtns: document.querySelectorAll('.preset-btn'),
-    tabBtns: document.querySelectorAll('.tab-btn'),
-    subtabBtns: document.querySelectorAll('.sub-tab-btn')
-  };
-
-  // Utilities
-  function generateToken(prefix = 'TX') {
+  function randomToken(prefix = 'TX') {
     const hex = Math.random().toString(16).substring(2, 8).toUpperCase();
     return `${prefix}_${hex}`;
   }
 
-  function formatDollars(amount) {
-    return '$' + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-
-  function nowTimeStr() {
-    return new Date().toTimeString().split(' ')[0];
+  function formatTime(epochSec) {
+    const d = epochSec ? new Date(epochSec * 1000) : new Date();
+    return d.toTimeString().split(' ')[0];
   }
 
   // ============================================================================
-  // EVALUATION API
+  // NAVIGATION CONTROLLER
   // ============================================================================
 
-  async function evaluateTransaction(payload) {
+  function switchView(targetViewId) {
+    if (!document.getElementById(targetViewId)) return;
+
+    // Update active nav link
+    document.querySelectorAll('.sidebar-nav .nav-link').forEach(link => {
+      if (link.getAttribute('data-target') === targetViewId) {
+        link.classList.add('active');
+      } else {
+        link.classList.remove('active');
+      }
+    });
+
+    // Update visible page view
+    document.querySelectorAll('.view-section').forEach(view => {
+      if (view.id === targetViewId) {
+        view.classList.add('active');
+      } else {
+        view.classList.remove('active');
+      }
+    });
+
+    // Update Breadcrumbs
+    const title = VIEW_TITLES[targetViewId] || 'Dashboard';
+    document.getElementById('breadcrumb-current-view').textContent = title;
+    state.currentView = targetViewId;
+
+    // Auto-refresh data when viewing DLQ
+    if (targetViewId === 'view-dlq') {
+      refreshDlq();
+    }
+  }
+
+  // ============================================================================
+  // API CALLS
+  // ============================================================================
+
+  async function postEvaluate(payload) {
+    const resp = await fetch(`${API_BASE}/api/evaluate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!resp.ok) {
+      throw new Error(`Screening failed: HTTP ${resp.status}`);
+    }
+    return await resp.json();
+  }
+
+  async function fetchStats() {
     try {
-      const resp = await fetch(`${API_BASE}/api/evaluate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!resp.ok) {
-        throw new Error(`HTTP error ${resp.status}`);
-      }
+      const resp = await fetch(`${API_BASE}/api/stats`);
+      if (!resp.ok) return null;
       return await resp.json();
-    } catch (err) {
-      console.error('API Error:', err);
-      throw err;
+    } catch (e) {
+      return null;
     }
   }
 
-  function renderEvaluationResults(res) {
-    state.lastToken = res.transaction_id;
+  async function fetchDlq() {
+    try {
+      const resp = await fetch(`${API_BASE}/api/dlq`);
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch (e) {
+      return null;
+    }
+  }
 
-    // Latency
-    el.latencyBadge.textContent = `${res.processing_time_micros} µs latency`;
+  async function postSimulate(count) {
+    const resp = await fetch(`${API_BASE}/api/simulate-stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_count: count })
+    });
+    if (!resp.ok) {
+      throw new Error(`Simulation failed: HTTP ${resp.status}`);
+    }
+    return await resp.json();
+  }
 
-    // Stage 1: Idempotency
-    if (res.is_idempotent_hit) {
-      el.stage1Badge.className = 'stage-status-badge badge-success';
-      el.stage1Badge.textContent = 'CACHE HIT (0ms)';
-    } else {
-      el.stage1Badge.className = 'stage-status-badge badge-active';
-      el.stage1Badge.textContent = 'CACHE MISS (New)';
+  // ============================================================================
+  // RENDERERS
+  // ============================================================================
+
+  function updateOverviewKpis(stats) {
+    if (!stats) return;
+
+    const total = stats.total_processed || 0;
+    const approved = stats.total_approved || 0;
+    const flagged = stats.total_flagged || 0;
+    const rejected = stats.total_rejected || 0;
+    const dlq = stats.dlq_count || 0;
+
+    document.getElementById('ov-total').textContent = total.toLocaleString();
+    const elapsedSec = (Date.now() - state.startTime) / 1000;
+    const rate = total > 0 ? (total / Math.max(1, elapsedSec)).toFixed(1) : 0;
+    document.getElementById('ov-rate').textContent = `${rate} payments / sec`;
+
+    document.getElementById('ov-approved').textContent = approved.toLocaleString();
+    document.getElementById('ov-approved-pct').textContent = total ? `${((approved / total) * 100).toFixed(1)}% clean traffic` : '0.0% clean traffic';
+
+    document.getElementById('ov-flagged').textContent = flagged.toLocaleString();
+    document.getElementById('ov-flagged-pct').textContent = total ? `${((flagged / total) * 100).toFixed(1)}% anomalous` : '0.0% anomalous';
+
+    document.getElementById('ov-rejected').textContent = rejected.toLocaleString();
+    document.getElementById('ov-rejected-pct').textContent = total ? `${((rejected / total) * 100).toFixed(1)}% blocked` : '0.0% blocked';
+
+    // Sidebar DLQ badge
+    document.getElementById('sidebar-dlq-badge').textContent = dlq;
+  }
+
+  function renderScreenerResult(data) {
+    const banner = document.getElementById('wb-verdict-banner');
+    const title = document.getElementById('wb-verdict-title');
+    const desc = document.getElementById('wb-verdict-desc');
+    const scoreBadge = document.getElementById('wb-score-badge');
+    const latencyPill = document.getElementById('wb-latency-pill');
+
+    latencyPill.textContent = `${data.processing_time_micros} µs response`;
+    scoreBadge.textContent = `Risk Score: ${data.risk_score.toFixed(1)} / 100`;
+
+    // Plain English decision translations
+    if (data.decision === 'APPROVED') {
+      banner.style.backgroundColor = 'var(--color-green-bg)';
+      banner.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+      title.className = 'verdict-title color-green';
+      title.textContent = '✅ PAYMENT APPROVED';
+      desc.textContent = `Safe transaction of ${formatMoney(data.amount_dollars)} from Account ${data.account_id}. No suspicious anomalies detected.`;
+      scoreBadge.className = 'scenario-badge-pill badge-approved';
+    } else if (data.decision === 'FLAGGED_FOR_REVIEW') {
+      banner.style.backgroundColor = 'var(--color-amber-bg)';
+      banner.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+      title.className = 'verdict-title color-amber';
+      title.textContent = '⚠️ FLAGGED FOR SUSPICIOUS ACTIVITY';
+      desc.textContent = `Payment flagged due to unusual behavior (${data.reasons.join(', ')}). Requires secondary verification.`;
+      scoreBadge.className = 'scenario-badge-pill badge-flagged';
+    } else if (data.decision === 'REJECTED') {
+      banner.style.backgroundColor = 'var(--color-red-bg)';
+      banner.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+      title.className = 'verdict-title color-red';
+      title.textContent = '🛑 HARD BLOCKED / FRAUD DETECTED';
+      desc.textContent = `Payment automatically blocked. Reason: ${data.reasons.join(', ')}.`;
+      scoreBadge.className = 'scenario-badge-pill badge-rejected';
+    } else if (data.decision === 'DLQ_ROUTED') {
+      banner.style.backgroundColor = 'var(--color-purple-bg)';
+      banner.style.borderColor = 'rgba(168, 85, 247, 0.4)';
+      title.className = 'verdict-title color-purple';
+      title.textContent = '🛡️ DOWNSTREAM FAILURE — QUARANTINED TO DLQ';
+      desc.textContent = 'The bank or downstream scoring API timed out. Evaluated 3 retries with exponential backoff and safely stored in DLQ.';
+      scoreBadge.className = 'scenario-badge-pill badge-purple';
     }
 
-    // Stage 2: Sliding Window Velocity
-    const vel = res.velocity_count;
-    el.stage2Badge.textContent = `${vel} tx in 60s`;
+    // Step 1: Idempotency
+    const s1 = document.getElementById('step-1-status');
+    if (data.is_idempotent_hit) {
+      s1.className = 'step-pill-right badge-approved';
+      s1.textContent = 'CACHE HIT (0ms)';
+    } else {
+      s1.className = 'step-pill-right badge-blue';
+      s1.textContent = 'UNIQUE TOKEN';
+    }
+
+    // Step 2: Velocity
+    const s2 = document.getElementById('step-2-status');
+    const vel = data.velocity_count;
+    s2.textContent = `${vel} tx in 60s`;
     if (vel > 5) {
-      el.stage2Badge.className = 'stage-status-badge badge-danger';
+      s2.className = 'step-pill-right badge-rejected';
     } else if (vel > 3) {
-      el.stage2Badge.className = 'stage-status-badge badge-warn';
+      s2.className = 'step-pill-right badge-flagged';
     } else {
-      el.stage2Badge.className = 'stage-status-badge badge-success';
+      s2.className = 'step-pill-right badge-approved';
     }
 
-    // Stage 3: Risk Score
-    el.stage3Badge.textContent = `SCORE: ${res.risk_score.toFixed(1)}`;
-    if (res.risk_score >= 75.0) {
-      el.stage3Badge.className = 'stage-status-badge badge-danger';
-    } else if (res.risk_score >= 40.0) {
-      el.stage3Badge.className = 'stage-status-badge badge-warn';
+    // Step 3: Risk Score
+    const s3 = document.getElementById('step-3-status');
+    s3.textContent = `Score: ${data.risk_score.toFixed(1)}`;
+    if (data.risk_score >= 75) s3.className = 'step-pill-right badge-rejected';
+    else if (data.risk_score >= 40) s3.className = 'step-pill-right badge-flagged';
+    else s3.className = 'step-pill-right badge-approved';
+
+    // Step 4: Dispatch
+    const s4 = document.getElementById('step-4-status');
+    if (data.decision === 'DLQ_ROUTED') {
+      s4.className = 'step-pill-right badge-purple';
+      s4.textContent = 'QUARANTINED (DLQ)';
     } else {
-      el.stage3Badge.className = 'stage-status-badge badge-success';
+      s4.className = 'step-pill-right badge-approved';
+      s4.textContent = 'COMMITTED';
     }
 
-    // Stage 4: DLQ / Dispatch
-    if (res.decision === 'DLQ_ROUTED') {
-      el.stage4Badge.className = 'stage-status-badge badge-danger';
-      el.stage4Badge.textContent = 'ROUTED TO DLQ';
-    } else {
-      el.stage4Badge.className = 'stage-status-badge badge-success';
-      el.stage4Badge.textContent = 'COMMITTED';
-    }
+    // Reasons box
+    document.getElementById('wb-reasons-box').textContent = data.reasons && data.reasons.length
+      ? data.reasons.join(' • ')
+      : 'All heuristics normal.';
 
-    // Verdict Banner
-    el.verdictPill.textContent = res.decision.replace(/_/g, ' ');
-    if (res.decision === 'APPROVED') {
-      el.verdictPill.className = 'verdict-pill verdict-approved';
-    } else if (res.decision === 'FLAGGED_FOR_REVIEW') {
-      el.verdictPill.className = 'verdict-pill verdict-flagged';
-    } else if (res.decision === 'REJECTED') {
-      el.verdictPill.className = 'verdict-pill verdict-rejected';
-    } else if (res.decision === 'DLQ_ROUTED') {
-      el.verdictPill.className = 'verdict-pill verdict-dlq';
-    }
-
-    el.scoreVal.textContent = res.risk_score.toFixed(1);
-
-    // Factor Breakdown Bars & Points
-    let ticketPts = 0;
-    if (res.reasons.some(r => r.includes('10X'))) ticketPts = 35;
-    else if (res.reasons.some(r => r.includes('4X'))) ticketPts = 20;
-    else if (res.reasons.some(r => r.includes('2X'))) ticketPts = 10;
-    el.barTicket.style.width = `${Math.min(100, (ticketPts / 35) * 100)}%`;
-    el.ptsTicket.textContent = `+${ticketPts}`;
-
-    let velPts = 0;
-    if (res.reasons.some(r => r.includes('CRITICAL_SPIKE'))) velPts = 50;
-    else if (res.reasons.some(r => r.includes('ELEVATED'))) velPts = 40;
-    else if (vel > 1) velPts = 15;
-    el.barVelocity.style.width = `${Math.min(100, (velPts / 50) * 100)}%`;
-    el.ptsVelocity.textContent = `+${velPts}`;
-
-    let geoPts = 0;
-    if (res.reasons.some(r => r.includes('SANCTIONED'))) geoPts = 25;
-    else if (res.reasons.some(r => r.includes('CROSS_BORDER'))) geoPts = 15;
-    el.barGeo.style.width = `${Math.min(100, (geoPts / 25) * 100)}%`;
-    el.ptsGeo.textContent = `+${geoPts}`;
-
-    // Reasons List
-    el.reasonsList.innerHTML = '';
-    res.reasons.forEach(reason => {
-      const li = document.createElement('li');
-      li.textContent = reason;
-      el.reasonsList.appendChild(li);
+    // Push into stream feeds
+    pushTransactionToTables({
+      time: formatTime(),
+      decision: data.decision,
+      token: data.transaction_id,
+      account: data.account_id,
+      amount: formatMoney(data.amount_dollars),
+      country: document.getElementById('wb-country').value,
+      velocity: data.velocity_count,
+      score: data.risk_score.toFixed(1),
+      latency: `${data.processing_time_micros} µs`
     });
-
-    // Append to live feed table
-    appendFeedRow({
-      time: nowTimeStr(),
-      token: res.transaction_id,
-      account: res.account_id,
-      amount: res.amount_dollars,
-      country: el.selectCountry.value,
-      velocity: res.velocity_count,
-      decision: res.decision,
-      latency: `${res.processing_time_micros} µs`
-    });
-
-    refreshVitals();
   }
 
-  // ============================================================================
-  // PRESET SCENARIO ACTIONS
-  // ============================================================================
+  function pushTransactionToTables(ev) {
+    let badgeClass = 'badge-approved';
+    if (ev.decision === 'FLAGGED_FOR_REVIEW') badgeClass = 'badge-flagged';
+    else if (ev.decision === 'REJECTED') badgeClass = 'badge-rejected';
+    else if (ev.decision === 'DLQ_ROUTED') badgeClass = 'badge-purple';
 
-  const presets = {
-    coffee: {
-      account: 'ACC_COFFEE_LOVER_12',
-      amount: 4.50,
-      country: 'US',
-      prevCountry: 'US',
-      failure: false
-    },
-    velocity: {
-      account: 'ACC_BURST_BOT_01',
-      amount: 22.00,
-      country: 'US',
-      prevCountry: 'US',
-      failure: false,
-      burstCount: 6
-    },
-    whale: {
-      account: 'ACC_INSTITUTIONAL_99',
-      amount: 75000.00,
-      country: 'US',
-      prevCountry: 'US',
-      failure: false
-    },
-    sanction: {
-      account: 'ACC_SUSPECT_ENTITY_04',
-      amount: 1400.00,
-      country: 'KP',
-      prevCountry: 'US',
-      failure: false
-    },
-    geojump: {
-      account: 'ACC_TRAVELER_88',
-      amount: 250.00,
-      country: 'CA',
-      prevCountry: 'US',
-      failure: false
-    },
-    idempotent: {
-      account: 'ACC_RETRY_PAYMENT_77',
-      amount: 55.00,
-      country: 'US',
-      prevCountry: 'US',
-      failure: false,
-      fixedToken: 'TX_IDEMPOTENT_RETRY_777'
-    },
-    timeout: {
-      account: 'ACC_FAULTY_TIMEOUT_01',
-      amount: 195.00,
-      country: 'US',
-      prevCountry: 'US',
-      failure: true
-    }
-  };
-
-  async function handlePreset(key) {
-    const p = presets[key];
-    if (!p) return;
-
-    el.inputAccId.value = p.account;
-    el.inputAmount.value = p.amount.toFixed(2);
-    el.selectCountry.value = p.country;
-    el.selectPrevCountry.value = p.prevCountry;
-    el.checkFailure.checked = !!p.failure;
-
-    if (p.fixedToken) {
-      el.inputTxId.value = p.fixedToken;
-    } else {
-      el.inputTxId.value = generateToken(`TX_${key.toUpperCase()}`);
-    }
-
-    if (p.burstCount) {
-      for (let i = 0; i < p.burstCount; i++) {
-        const token = `${el.inputTxId.value}_${i + 1}`;
-        el.inputTxId.value = token;
-        const payload = {
-          transaction_id: token,
-          account_id: p.account,
-          amount_cents: Math.round(p.amount * 100),
-          country_code: p.country,
-          previous_country: p.prevCountry,
-          simulate_failure: false
-        };
-        const res = await evaluateTransaction(payload);
-        renderEvaluationResults(res);
-      }
-    } else {
-      const payload = {
-        transaction_id: el.inputTxId.value,
-        account_id: p.account,
-        amount_cents: Math.round(p.amount * 100),
-        country_code: p.country,
-        previous_country: p.prevCountry,
-        simulate_failure: p.failure
-      };
-      const res = await evaluateTransaction(payload);
-      renderEvaluationResults(res);
-    }
-  }
-
-  // ============================================================================
-  // STREAM ACTIVITY FEED
-  // ============================================================================
-
-  function appendFeedRow(ev) {
-    const empty = el.streamTbody.querySelector('.empty-row');
-    if (empty) empty.remove();
-
-    const tr = document.createElement('tr');
-
-    let badgeClass = 'badge-success';
-    if (ev.decision === 'FLAGGED_FOR_REVIEW') badgeClass = 'badge-warn';
-    else if (ev.decision === 'REJECTED') badgeClass = 'badge-danger';
-    else if (ev.decision === 'DLQ_ROUTED') badgeClass = 'badge-pending';
-
-    tr.innerHTML = `
+    const trHtml = `
       <td>${ev.time}</td>
-      <td title="${ev.token}"><b>${ev.token}</b></td>
+      <td><span class="scenario-badge-pill ${badgeClass}">${ev.decision.replace(/_/g, ' ')}</span></td>
+      <td><code>${ev.token}</code></td>
       <td>${ev.account}</td>
-      <td>${formatDollars(ev.amount)}</td>
+      <td>${ev.amount}</td>
       <td>${ev.country}</td>
       <td>${ev.velocity}</td>
-      <td><span class="table-badge ${badgeClass}">${ev.decision.replace(/_/g, ' ')}</span></td>
       <td>${ev.latency}</td>
     `;
 
-    el.streamTbody.insertBefore(tr, el.streamTbody.firstChild);
+    // 1. Overview recent table
+    const ovTbody = document.getElementById('overview-recent-tbody');
+    const ovEmpty = ovTbody.querySelector('.empty-state-row');
+    if (ovEmpty) ovEmpty.remove();
 
-    if (el.streamTbody.children.length > 75) {
-      el.streamTbody.removeChild(el.streamTbody.lastChild);
+    const ovTr = document.createElement('tr');
+    ovTr.innerHTML = trHtml;
+    ovTbody.insertBefore(ovTr, ovTbody.firstChild);
+    if (ovTbody.children.length > 10) ovTbody.removeChild(ovTbody.lastChild);
+
+    // 2. Full stream table
+    const streamTbody = document.getElementById('stream-feed-tbody');
+    const streamEmpty = streamTbody.querySelector('.empty-state-row');
+    if (streamEmpty) streamEmpty.remove();
+
+    const fullTr = document.createElement('tr');
+    fullTr.innerHTML = `
+      <td>${ev.time}</td>
+      <td><span class="scenario-badge-pill ${badgeClass}">${ev.decision.replace(/_/g, ' ')}</span></td>
+      <td><code>${ev.token}</code></td>
+      <td>${ev.account}</td>
+      <td>${ev.amount}</td>
+      <td>${ev.country}</td>
+      <td>${ev.velocity}</td>
+      <td>${ev.score}</td>
+      <td>${ev.latency}</td>
+    `;
+    streamTbody.insertBefore(fullTr, streamTbody.firstChild);
+    if (streamTbody.children.length > 100) streamTbody.removeChild(streamTbody.lastChild);
+  }
+
+  async function refreshDlq() {
+    const data = await fetchDlq();
+    const tbody = document.getElementById('dlq-view-tbody');
+    if (!tbody) return;
+
+    if (!data || !data.items || data.items.length === 0) {
+      tbody.innerHTML = `
+        <tr class="empty-state-row">
+          <td colspan="6">Dead Letter Queue is empty. All transactions are processing normally!</td>
+        </tr>
+      `;
+      document.getElementById('sidebar-dlq-badge').textContent = '0';
+      return;
+    }
+
+    document.getElementById('sidebar-dlq-badge').textContent = data.count;
+
+    tbody.innerHTML = data.items.map(item => `
+      <tr>
+        <td>${item.timestamp_iso}</td>
+        <td><code>${item.transaction_id}</code></td>
+        <td>${item.account_id}</td>
+        <td>${formatMoney(item.amount_dollars)}</td>
+        <td><span class="scenario-badge-pill badge-flagged">${item.retry_count} retries</span></td>
+        <td style="color: var(--color-red);">${item.error_reason}</td>
+      </tr>
+    `).join('');
+  }
+
+  // ============================================================================
+  // WORKFLOWS & ACTIONS
+  // ============================================================================
+
+  async function runScenario(scenarioKey) {
+    const sc = SCENARIOS[scenarioKey];
+    if (!sc) return;
+
+    // Switch to screener workbench so user sees the visual execution
+    switchView('view-screener');
+
+    document.getElementById('wb-account').value = sc.account;
+    document.getElementById('wb-amount').value = sc.amount;
+    document.getElementById('wb-country').value = sc.country;
+    document.getElementById('wb-prev-country').value = sc.prevCountry;
+    document.getElementById('wb-simulate-failure').checked = sc.failure;
+
+    if (sc.burst > 1) {
+      for (let i = 0; i < sc.burst; i++) {
+        const token = `${sc.account}_BURST_${i + 1}`;
+        document.getElementById('wb-token').value = token;
+        const payload = {
+          transaction_id: token,
+          account_id: sc.account,
+          amount_cents: Math.round(parseFloat(sc.amount) * 100),
+          country_code: sc.country,
+          previous_country: sc.prevCountry,
+          simulate_failure: false
+        };
+        const res = await postEvaluate(payload);
+        renderScreenerResult(res);
+      }
+    } else {
+      const token = sc.fixedToken || randomToken(`TX_${scenarioKey.toUpperCase()}`);
+      document.getElementById('wb-token').value = token;
+      const payload = {
+        transaction_id: token,
+        account_id: sc.account,
+        amount_cents: Math.round(parseFloat(sc.amount) * 100),
+        country_code: sc.country,
+        previous_country: sc.prevCountry,
+        simulate_failure: sc.failure
+      };
+      const res = await postEvaluate(payload);
+      renderScreenerResult(res);
+    }
+
+    const stats = await fetchStats();
+    updateOverviewKpis(stats);
+  }
+
+  async function handleScreenerForm(e) {
+    if (e) e.preventDefault();
+    const btn = document.getElementById('wb-btn-submit');
+    btn.disabled = true;
+    btn.textContent = 'Checking with VortexFlow Engine...';
+
+    const token = document.getElementById('wb-token').value.trim();
+    const account = document.getElementById('wb-account').value.trim();
+    const amountVal = parseFloat(document.getElementById('wb-amount').value);
+    const country = document.getElementById('wb-country').value;
+    const prevCountry = document.getElementById('wb-prev-country').value;
+    const failure = document.getElementById('wb-simulate-failure').checked;
+
+    const payload = {
+      transaction_id: token,
+      account_id: account,
+      amount_cents: Math.round(amountVal * 100),
+      country_code: country,
+      previous_country: prevCountry === country ? null : prevCountry,
+      simulate_failure: failure
+    };
+
+    try {
+      const res = await postEvaluate(payload);
+      renderScreenerResult(res);
+      const stats = await fetchStats();
+      updateOverviewKpis(stats);
+    } catch (err) {
+      alert('Screening error: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🛡️ Run Fraud Screening Check';
     }
   }
 
-  function toggleStream() {
+  function toggleLiveStream() {
+    const btn = document.getElementById('btn-stream-toggle');
+    const lbl = document.getElementById('stream-status-text');
+
     if (state.isStreaming) {
       clearInterval(state.streamTimer);
       state.isStreaming = false;
-      el.btnToggleStream.textContent = '▶ Start Live Stream';
-      el.btnToggleStream.className = 'btn btn-primary btn-sm';
-      el.streamRateLbl.textContent = 'Stream: Paused';
+      btn.textContent = '▶ Start Real-Time Stream';
+      btn.className = 'btn btn-primary';
+      lbl.textContent = 'Stream is currently paused. Click "Start Real-Time Stream" to run.';
     } else {
       state.isStreaming = true;
-      el.btnToggleStream.textContent = '❚❚ Pause Stream';
-      el.btnToggleStream.className = 'btn btn-secondary btn-sm';
-      el.streamRateLbl.textContent = 'Stream: Active (~5 tx/sec)';
+      btn.textContent = '⏸ Pause Stream';
+      btn.className = 'btn btn-secondary';
+      lbl.textContent = '🟢 Stream running live (~5 simulated payments / second).';
 
       state.streamTimer = setInterval(async () => {
         try {
-          const resp = await fetch(`${API_BASE}/api/simulate-stream`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ event_count: 5 })
-          });
-          if (resp.ok) {
-            const data = await resp.json();
-            if (data.events_sample) {
-              data.events_sample.forEach(item => {
-                appendFeedRow({
-                  time: nowTimeStr(),
-                  token: item.transaction_id,
-                  account: item.account_id,
-                  amount: item.amount_dollars,
-                  country: item.country,
-                  velocity: item.velocity,
-                  decision: item.decision,
-                  latency: `${item.latency_micros} µs`
-                });
+          const res = await postSimulate(5);
+          if (res.events_sample) {
+            res.events_sample.forEach(ev => {
+              pushTransactionToTables({
+                time: formatTime(),
+                decision: ev.decision,
+                token: ev.transaction_id,
+                account: ev.account_id,
+                amount: formatMoney(ev.amount_dollars),
+                country: ev.country,
+                velocity: ev.velocity,
+                score: ev.score.toFixed(1),
+                latency: `${ev.latency_micros} µs`
               });
-            }
-            refreshVitals();
+            });
           }
-        } catch (err) {
-          console.error('Stream tick error:', err);
+          const stats = await fetchStats();
+          updateOverviewKpis(stats);
+        } catch (e) {
+          console.error(e);
         }
       }, 1000);
     }
   }
 
-  // ============================================================================
-  // LOAD BENCHMARK HARNESS
-  // ============================================================================
-
-  async function runBenchmark(count) {
-    el.benchStatus.textContent = `Running benchmark with ${count} simulated events...`;
-    el.benchThroughput.textContent = 'Calculating...';
-    el.benchDuration.textContent = '...';
-    el.benchP50.textContent = '...';
-    el.benchP95.textContent = '...';
-    el.benchP99.textContent = '...';
+  async function runBenchmark(size) {
+    const msg = document.getElementById('bench-status-msg');
+    msg.textContent = `Running test with ${size} simultaneous payments...`;
 
     try {
-      const resp = await fetch(`${API_BASE}/api/simulate-stream`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event_count: count })
-      });
-      const data = await resp.json();
-
-      el.benchThroughput.textContent = Number(data.throughput_events_per_sec).toLocaleString();
-      el.benchDuration.textContent = `${data.elapsed_seconds}s`;
-      el.benchP50.textContent = `${data.p50_latency_micros} µs`;
-      el.benchP95.textContent = `${data.p95_latency_micros} µs`;
-      el.benchP99.textContent = `${data.p99_latency_micros} µs`;
-
-      el.cntApp.textContent = data.approved_count;
-      el.cntFlag.textContent = data.flagged_count;
-      el.cntRej.textContent = data.rejected_count;
+      const data = await postSimulate(size);
+      document.getElementById('bench-speed').textContent = Number(data.throughput_events_per_sec).toLocaleString();
+      document.getElementById('bench-time').textContent = `${data.elapsed_seconds}s`;
+      document.getElementById('bench-p50').textContent = `${data.p50_latency_micros} µs`;
+      document.getElementById('bench-p95').textContent = `${data.p95_latency_micros} µs`;
+      document.getElementById('bench-p99').textContent = `${data.p99_latency_micros} µs`;
 
       const total = data.total_processed;
       const appPct = (data.approved_count / total) * 100;
       const flagPct = (data.flagged_count / total) * 100;
       const rejPct = (data.rejected_count / total) * 100;
 
-      el.segApp.style.width = `${appPct}%`;
-      el.segFlag.style.width = `${flagPct}%`;
-      el.segRej.style.width = `${rejPct}%`;
+      document.getElementById('dist-seg-app').style.width = `${appPct}%`;
+      document.getElementById('dist-seg-flag').style.width = `${flagPct}%`;
+      document.getElementById('dist-seg-rej').style.width = `${rejPct}%`;
 
-      el.benchStatus.textContent = `Completed ${total} events in ${data.elapsed_seconds}s (${data.throughput_events_per_sec} tx/sec).`;
+      document.getElementById('dist-count-app').textContent = `${data.approved_count} (${appPct.toFixed(1)}%)`;
+      document.getElementById('dist-count-flag').textContent = `${data.flagged_count} (${flagPct.toFixed(1)}%)`;
+      document.getElementById('dist-count-rej').textContent = `${data.rejected_count} (${rejPct.toFixed(1)}%)`;
 
-      if (data.events_sample) {
-        data.events_sample.forEach(item => {
-          appendFeedRow({
-            time: nowTimeStr(),
-            token: item.transaction_id,
-            account: item.account_id,
-            amount: item.amount_dollars,
-            country: item.country,
-            velocity: item.velocity,
-            decision: item.decision,
-            latency: `${item.latency_micros} µs`
-          });
-        });
-      }
+      msg.textContent = `Completed ${total} payments in ${data.elapsed_seconds}s (${data.throughput_events_per_sec} tx/s)!`;
 
-      refreshVitals();
+      const stats = await fetchStats();
+      updateOverviewKpis(stats);
     } catch (err) {
-      console.error('Benchmark failed:', err);
-      el.benchStatus.textContent = 'Benchmark execution failed.';
+      msg.textContent = `Benchmark failed: ${err.message}`;
     }
   }
 
   // ============================================================================
-  // VITALS & SUBTABS REFRESH
-  // ============================================================================
-
-  async function refreshVitals() {
-    try {
-      const resp = await fetch(`${API_BASE}/api/stats`);
-      if (!resp.ok) return;
-      const stats = await resp.json();
-
-      el.kpiTotal.textContent = stats.total_processed.toLocaleString();
-      el.kpiApproved.textContent = stats.total_approved.toLocaleString();
-      el.kpiFlagged.textContent = stats.total_flagged.toLocaleString();
-      el.kpiRejected.textContent = stats.total_rejected.toLocaleString();
-      el.kpiAccounts.textContent = stats.active_accounts_tracked;
-      el.kpiDlq.textContent = stats.dlq_count;
-
-      // Render Active Accounts in Sliding Window Grid
-      if (stats.active_accounts && stats.active_accounts.length > 0) {
-        el.accountsGrid.innerHTML = '';
-        stats.active_accounts.forEach(acc => {
-          const card = document.createElement('div');
-          card.className = 'account-card';
-
-          let pillClass = 'vel-low';
-          if (acc.active_window_txs > 5) pillClass = 'vel-crit';
-          else if (acc.active_window_txs > 3) pillClass = 'vel-warn';
-
-          card.innerHTML = `
-            <div class="account-card-header">
-              <span class="acc-id">${acc.account_id}</span>
-              <span class="acc-vel-pill ${pillClass}">${acc.active_window_txs} tx</span>
-            </div>
-            <div class="acc-meta">Last seen ${acc.last_active_seconds_ago}s ago</div>
-          `;
-          el.accountsGrid.appendChild(card);
-        });
-      } else {
-        el.accountsGrid.innerHTML = `
-          <div class="empty-state">No accounts active in sliding window yet. Run a velocity preset or stream to populate.</div>
-        `;
-      }
-    } catch (err) {
-      console.error('Vitals refresh error:', err);
-    }
-  }
-
-  async function refreshDlq() {
-    try {
-      const resp = await fetch(`${API_BASE}/api/dlq`);
-      if (!resp.ok) return;
-      const data = await resp.json();
-
-      el.dlqTbody.innerHTML = '';
-      if (!data.items || data.items.length === 0) {
-        el.dlqTbody.innerHTML = `
-          <tr class="empty-row">
-            <td colspan="6">Dead Letter Queue is empty. No faulted transactions quarantined.</td>
-          </tr>
-        `;
-        return;
-      }
-
-      data.items.forEach(item => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${item.timestamp_iso}</td>
-          <td><b>${item.transaction_id}</b></td>
-          <td>${item.account_id}</td>
-          <td>${formatDollars(item.amount_dollars)}</td>
-          <td><span class="table-badge badge-warn">${item.retry_count} retries</span></td>
-          <td class="text-rose">${item.error_reason}</td>
-        `;
-        el.dlqTbody.appendChild(tr);
-      });
-    } catch (err) {
-      console.error('DLQ refresh error:', err);
-    }
-  }
-
-  // ============================================================================
-  // EVENT LISTENERS BINDING
+  // EVENT LISTENERS INITIALIZATION
   // ============================================================================
 
   function init() {
-    // Form submission
-    el.form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      el.btnSubmit.disabled = true;
-      el.btnSubmit.textContent = 'Screening...';
-
-      try {
-        const payload = {
-          transaction_id: el.inputTxId.value.trim(),
-          account_id: el.inputAccId.value.trim(),
-          amount_cents: Math.round(parseFloat(el.inputAmount.value) * 100),
-          country_code: el.selectCountry.value,
-          previous_country: el.selectPrevCountry.value || null,
-          simulate_failure: el.checkFailure.checked
-        };
-        const res = await evaluateTransaction(payload);
-        renderEvaluationResults(res);
-      } catch (err) {
-        alert('Transaction evaluation failed: ' + err.message);
-      } finally {
-        el.btnSubmit.disabled = false;
-        el.btnSubmit.textContent = 'Screen Transaction Through Dual-Core Engine';
-      }
-    });
-
-    // Random Token Button
-    el.btnRandomTx.addEventListener('click', () => {
-      el.inputTxId.value = generateToken('TX_MANUAL');
-    });
-
-    // Reset Gateway State Button
-    el.btnResetGateway.addEventListener('click', async () => {
-      if (confirm('Reset in-memory idempotency cache and sliding window history?')) {
-        await fetch(`${API_BASE}/api/reset`, { method: 'POST' });
-        refreshVitals();
-        refreshDlq();
-      }
-    });
-
-    // Presets
-    el.presetBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-preset');
-        handlePreset(key);
+    // Sidebar nav links
+    document.querySelectorAll('.sidebar-nav .nav-link').forEach(link => {
+      link.addEventListener('click', () => {
+        const target = link.getAttribute('data-target');
+        switchView(target);
       });
     });
 
-    // Top Tabs (Stream vs Benchmark)
-    el.tabBtns.forEach(btn => {
+    // Shortcuts in cards
+    document.querySelectorAll('.nav-shortcut').forEach(btn => {
       btn.addEventListener('click', () => {
-        el.tabBtns.forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        const target = btn.getAttribute('data-tab');
-        document.getElementById(target).classList.add('active');
+        const target = btn.getAttribute('data-target');
+        switchView(target);
       });
     });
 
-    // Bottom Subtabs (Windows vs DLQ vs Architecture)
-    el.subtabBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        el.subtabBtns.forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.sub-tab-content').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        const target = btn.getAttribute('data-subtab');
-        document.getElementById(target).classList.add('active');
-        if (target === 'dlq-tab') refreshDlq();
+    // Quick Test header button
+    document.getElementById('btn-quick-test').addEventListener('click', () => {
+      runScenario('coffee');
+    });
+
+    // Scenario cards in Overview
+    document.querySelectorAll('.scenario-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const scenario = card.getAttribute('data-scenario');
+        runScenario(scenario);
       });
     });
 
-    // Stream Controls
-    el.btnToggleStream.addEventListener('click', toggleStream);
-    el.btnClearTable.addEventListener('click', () => {
-      el.streamTbody.innerHTML = `
-        <tr class="empty-row">
-          <td colspan="8">Feed cleared.</td>
-        </tr>
+    // Screener Form submit
+    document.getElementById('form-screen-workbench').addEventListener('submit', handleScreenerForm);
+
+    // Random Token generator
+    document.getElementById('wb-btn-random').addEventListener('click', () => {
+      document.getElementById('wb-token').value = randomToken('TX');
+    });
+
+    // Live Stream controls
+    document.getElementById('btn-stream-toggle').addEventListener('click', toggleLiveStream);
+    document.getElementById('btn-stream-clear').addEventListener('click', () => {
+      document.getElementById('stream-feed-tbody').innerHTML = `
+        <tr class="empty-state-row"><td colspan="9">Feed cleared.</td></tr>
       `;
     });
 
-    // Benchmark Run Buttons
-    document.querySelectorAll('.btn-bench-run').forEach(btn => {
+    // Benchmark Run buttons
+    document.querySelectorAll('.btn-run-bench').forEach(btn => {
       btn.addEventListener('click', () => {
-        const count = parseInt(btn.getAttribute('data-count'), 10);
-        runBenchmark(count);
+        const size = parseInt(btn.getAttribute('data-size'), 10);
+        runBenchmark(size);
       });
     });
 
-    // DLQ Actions
-    el.btnRefreshDlq.addEventListener('click', refreshDlq);
-    el.btnClearDlq.addEventListener('click', async () => {
+    // DLQ controls
+    document.getElementById('btn-dlq-refresh').addEventListener('click', refreshDlq);
+    document.getElementById('btn-dlq-clear').addEventListener('click', async () => {
       await fetch(`${API_BASE}/api/dlq/clear`, { method: 'POST' });
       refreshDlq();
-      refreshVitals();
+      const stats = await fetchStats();
+      updateOverviewKpis(stats);
     });
 
-    // Initial load
-    refreshVitals();
-    refreshDlq();
-    setInterval(refreshVitals, 3000);
+    // Reset Gateway state
+    document.getElementById('btn-reset-state').addEventListener('click', async () => {
+      if (confirm('Reset in-memory deduplication and velocity windows?')) {
+        await fetch(`${API_BASE}/api/reset`, { method: 'POST' });
+        const stats = await fetchStats();
+        updateOverviewKpis(stats);
+        refreshDlq();
+        alert('VortexFlow in-memory state reset successfully.');
+      }
+    });
+
+    // Initialize first token & poll KPIs
+    document.getElementById('wb-token').value = randomToken('TX');
+    fetchStats().then(updateOverviewKpis);
+    fetchDlq();
+
+    setInterval(() => {
+      fetchStats().then(updateOverviewKpis);
+    }, 3000);
   }
 
   window.addEventListener('DOMContentLoaded', init);
+
 })();
